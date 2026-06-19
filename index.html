@@ -1,0 +1,2011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinPulse — Smart Expense Tracker</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0c10; --surface: #13151c; --card: #1a1d28; --card-hover: #212532;
+    --border: #2a2e3d; --accent: #f0b429; --accent-dim: rgba(240,180,41,0.12);
+    --green: #34d399; --green-dim: rgba(52,211,153,0.12); --red: #f87171;
+    --red-dim: rgba(248,113,113,0.12); --blue: #60a5fa; --blue-dim: rgba(96,165,250,0.12);
+    --purple: #c084fc; --purple-dim: rgba(192,132,252,0.12);
+    --text: #eaeaea; --text-sec: #94a3b8; --text-muted: #5a6070;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); overflow-x:hidden; }
+  h1,h2,h3,h4,h5 { font-family:'Space Grotesk',sans-serif; }
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background:var(--surface); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+  ::-webkit-scrollbar-thumb:hover { background:var(--text-muted); }
+
+  .auth-bg { background:var(--bg); min-height:100vh; display:flex; align-items:center; justify-content:center;
+    background-image: radial-gradient(ellipse at 20% 50%, rgba(240,180,41,0.06) 0%, transparent 60%),
+                      radial-gradient(ellipse at 80% 20%, rgba(52,211,153,0.04) 0%, transparent 50%); }
+  .auth-card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:40px;
+    width:100%; max-width:420px; box-shadow:0 24px 80px rgba(0,0,0,0.5); }
+  .input-field { width:100%; background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:12px 16px; color:var(--text); font-size:14px; outline:none; transition:all 0.2s; font-family:'DM Sans'; }
+  .input-field:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-dim); }
+  .input-field::placeholder { color:var(--text-muted); }
+  .btn-primary { background:var(--accent); color:#0b0c10; font-weight:600; padding:12px 24px;
+    border-radius:10px; border:none; cursor:pointer; font-size:14px; transition:all 0.2s;
+    font-family:'DM Sans'; width:100%; }
+  .btn-primary:hover { background:#f5c342; transform:translateY(-1px); box-shadow:0 4px 20px rgba(240,180,41,0.3); }
+  .btn-primary:active { transform:translateY(0); }
+  .btn-secondary { background:var(--surface); color:var(--text); border:1px solid var(--border);
+    padding:10px 20px; border-radius:10px; cursor:pointer; font-size:13px; transition:all 0.2s;
+    font-family:'DM Sans'; }
+  .btn-secondary:hover { background:var(--card); border-color:var(--text-muted); }
+  .btn-danger { background:var(--red-dim); color:var(--red); border:1px solid rgba(248,113,113,0.2);
+    padding:10px 20px; border-radius:10px; cursor:pointer; font-size:13px; transition:all 0.2s;
+    font-family:'DM Sans'; }
+  .btn-danger:hover { background:rgba(248,113,113,0.2); }
+
+  .sidebar { width:260px; min-height:100vh; background:var(--surface); border-right:1px solid var(--border);
+    position:fixed; left:0; top:0; z-index:40; display:flex; flex-direction:column; transition:transform 0.3s; }
+  .sidebar.collapsed { transform:translateX(-260px); }
+  .main-content { margin-left:260px; min-height:100vh; transition:margin-left 0.3s; }
+  .main-content.expanded { margin-left:0; }
+  .nav-item { display:flex; align-items:center; gap:12px; padding:11px 20px; margin:2px 12px;
+    border-radius:10px; cursor:pointer; transition:all 0.2s; color:var(--text-sec); font-size:14px; }
+  .nav-item:hover { background:var(--card); color:var(--text); }
+  .nav-item.active { background:var(--accent-dim); color:var(--accent); }
+  .nav-item i { width:20px; text-align:center; font-size:15px; }
+
+  .stat-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px;
+    transition:all 0.25s; }
+  .stat-card:hover { border-color:var(--text-muted); transform:translateY(-2px);
+    box-shadow:0 8px 30px rgba(0,0,0,0.3); }
+
+  .tab-btn { padding:8px 18px; border-radius:8px; font-size:13px; cursor:pointer; transition:all 0.2s;
+    background:transparent; color:var(--text-sec); border:1px solid transparent; font-family:'DM Sans'; }
+  .tab-btn:hover { color:var(--text); background:var(--card); }
+  .tab-btn.active { background:var(--accent-dim); color:var(--accent); border-color:rgba(240,180,41,0.2); }
+
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px);
+    z-index:100; display:none; align-items:center; justify-content:center; padding:20px; }
+  .modal-overlay.show { display:flex; }
+  .modal-box { background:var(--card); border:1px solid var(--border); border-radius:16px;
+    padding:32px; width:100%; max-width:500px; max-height:90vh; overflow-y:auto;
+    box-shadow:0 24px 80px rgba(0,0,0,0.6); animation:modalIn 0.25s ease; }
+  @keyframes modalIn { from { opacity:0; transform:scale(0.95) translateY(10px); } to { opacity:1; transform:scale(1) translateY(0); } }
+
+  .toast-container { position:fixed; top:20px; right:20px; z-index:200; display:flex; flex-direction:column; gap:10px; }
+  .toast { padding:14px 20px; border-radius:10px; font-size:13px; display:flex; align-items:center; gap:10px;
+    animation:toastIn 0.3s ease; min-width:280px; box-shadow:0 8px 30px rgba(0,0,0,0.4); }
+  .toast.success { background:#065f46; color:#a7f3d0; border:1px solid #10b981; }
+  .toast.error { background:#7f1d1d; color:#fca5a5; border:1px solid #ef4444; }
+  .toast.info { background:#1e3a5f; color:#93c5fd; border:1px solid #3b82f6; }
+  @keyframes toastIn { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:translateX(0); } }
+
+  .tx-row { display:grid; grid-template-columns:40px 1.5fr 1fr 1fr 0.8fr 60px; align-items:center;
+    padding:14px 20px; border-bottom:1px solid var(--border); transition:background 0.15s; gap:8px; }
+  .tx-row:hover { background:var(--card-hover); }
+  .cat-badge { padding:4px 10px; border-radius:6px; font-size:12px; font-weight:500; display:inline-block; }
+
+  .insight-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px;
+    border-left:4px solid var(--accent); }
+  .insight-card.warning { border-left-color:var(--accent); }
+  .insight-card.danger { border-left-color:var(--red); }
+  .insight-card.success { border-left-color:var(--green); }
+  .insight-card.info { border-left-color:var(--blue); }
+
+  .profile-avatar { width:100px; height:100px; border-radius:50%; object-fit:cover;
+    border:3px solid var(--accent); }
+  .profile-avatar-placeholder { width:100px; height:100px; border-radius:50%;
+    background:var(--card); border:3px dashed var(--border); display:flex; align-items:center;
+    justify-content:center; font-size:36px; color:var(--text-muted); cursor:pointer; transition:all 0.2s; }
+  .profile-avatar-placeholder:hover { border-color:var(--accent); color:var(--accent); }
+
+  select.input-field { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 14px center; padding-right:36px; }
+
+  .empty-state { text-align:center; padding:60px 20px; color:var(--text-muted); }
+  .empty-state i { font-size:48px; margin-bottom:16px; opacity:0.4; }
+
+  .chart-container { position:relative; width:100%; max-height:300px; }
+
+  .pulse-dot { width:8px; height:8px; border-radius:50%; display:inline-block; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+  .progress-bar { height:6px; border-radius:3px; background:var(--surface); overflow:hidden; }
+  .progress-bar-fill { height:100%; border-radius:3px; transition:width 0.5s ease; }
+
+  @media (max-width:768px) {
+    .sidebar { transform:translateX(-260px); }
+    .sidebar.mobile-open { transform:translateX(0); }
+    .main-content { margin-left:0 !important; }
+    .tx-row { grid-template-columns:32px 1fr 0.8fr 50px; font-size:13px; }
+    .tx-row .hide-mobile { display:none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:0.01ms !important; transition-duration:0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== AUTH SCREEN ========== -->
+<div id="authScreen" class="auth-bg">
+  <div class="auth-card">
+    <div style="text-align:center; margin-bottom:32px;">
+      <div style="display:inline-flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <div style="width:40px;height:40px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;">
+          <i class="fas fa-bolt" style="color:#0b0c10;font-size:18px;"></i>
+        </div>
+        <h1 style="font-size:26px;font-weight:700;letter-spacing:-0.5px;">FinPulse</h1>
+      </div>
+      <p style="color:var(--text-sec);font-size:14px;" id="authSubtitle">Sign in to track your finances</p>
+    </div>
+
+    <!-- Login Form -->
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div style="margin-bottom:16px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Email</label>
+        <input type="email" class="input-field" id="loginEmail" placeholder="you@example.com" required>
+      </div>
+      <div style="margin-bottom:24px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Password</label>
+        <input type="password" class="input-field" id="loginPassword" placeholder="Min 6 characters" required minlength="6">
+      </div>
+      <button type="submit" class="btn-primary" id="loginBtn">Sign In</button>
+      <p style="text-align:center;margin-top:20px;font-size:13px;color:var(--text-sec);">
+        Don't have an account? <a href="#" onclick="toggleAuthMode()" style="color:var(--accent);text-decoration:none;font-weight:600;">Create one</a>
+      </p>
+    </form>
+
+    <!-- Register Form -->
+    <form id="registerForm" style="display:none;" onsubmit="handleRegister(event)">
+      <div style="margin-bottom:16px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Full Name</label>
+        <input type="text" class="input-field" id="regName" placeholder="Your full name" required>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Email</label>
+        <input type="email" class="input-field" id="regEmail" placeholder="you@example.com" required>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Password</label>
+        <input type="password" class="input-field" id="regPassword" placeholder="Min 6 characters" required minlength="6">
+      </div>
+      <div style="margin-bottom:24px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Confirm Password</label>
+        <input type="password" class="input-field" id="regConfirm" placeholder="Confirm password" required minlength="6">
+      </div>
+      <button type="submit" class="btn-primary" id="regBtn">Create Account</button>
+      <p style="text-align:center;margin-top:20px;font-size:13px;color:var(--text-sec);">
+        Already have an account? <a href="#" onclick="toggleAuthMode()" style="color:var(--accent);text-decoration:none;font-weight:600;">Sign in</a>
+      </p>
+    </form>
+  </div>
+</div>
+
+<!-- ========== APP CONTAINER ========== -->
+<div id="appContainer" style="display:none;">
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div style="padding:24px 20px 20px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:36px;height:36px;background:var(--accent);border-radius:9px;display:flex;align-items:center;justify-content:center;">
+          <i class="fas fa-bolt" style="color:#0b0c10;font-size:15px;"></i>
+        </div>
+        <h2 style="font-size:20px;font-weight:700;letter-spacing:-0.3px;">FinPulse</h2>
+      </div>
+    </div>
+
+    <nav style="flex:1;padding:8px 0;">
+      <div class="nav-item active" data-page="dashboard" onclick="navigateTo('dashboard')">
+        <i class="fas fa-th-large"></i> Dashboard
+      </div>
+      <div class="nav-item" data-page="transactions" onclick="navigateTo('transactions')">
+        <i class="fas fa-exchange-alt"></i> Transactions
+      </div>
+      <div class="nav-item" data-page="loans" onclick="navigateTo('loans')">
+        <i class="fas fa-hand-holding-usd"></i> Loans & EMIs
+      </div>
+      <div class="nav-item" data-page="insights" onclick="navigateTo('insights')">
+        <i class="fas fa-lightbulb"></i> Smart Insights
+      </div>
+      <div class="nav-item" data-page="summaries" onclick="navigateTo('summaries')">
+        <i class="fas fa-chart-bar"></i> Summaries
+      </div>
+      <div class="nav-item" data-page="reports" onclick="navigateTo('reports')">
+        <i class="fas fa-file-pdf"></i> Reports
+      </div>
+      <div class="nav-item" data-page="profile" onclick="navigateTo('profile')">
+        <i class="fas fa-user-circle"></i> Profile
+      </div>
+    </nav>
+
+    <div style="padding:16px 20px;border-top:1px solid var(--border);display:flex;align-items:center;gap:12px;">
+      <div id="sidebarAvatar" style="width:36px;height:36px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+        <i class="fas fa-user" style="color:var(--text-muted);font-size:14px;"></i>
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div id="sidebarName" style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">User</div>
+        <div style="font-size:11px;color:var(--text-muted);">Personal Account</div>
+      </div>
+      <button onclick="handleLogout()" title="Sign out" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px;">
+        <i class="fas fa-sign-out-alt"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Mobile overlay -->
+  <div id="mobileOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:35;" onclick="closeMobileSidebar()"></div>
+
+  <!-- Main Content -->
+  <div class="main-content" id="mainContent">
+    <!-- Top Bar -->
+    <header style="padding:16px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface);position:sticky;top:0;z-index:30;">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <button id="menuToggle" onclick="toggleSidebar()" style="display:none;background:none;border:none;color:var(--text);cursor:pointer;font-size:18px;">
+          <i class="fas fa-bars"></i>
+        </button>
+        <h2 id="pageTitle" style="font-size:20px;font-weight:700;">Dashboard</h2>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="topBarDate" style="font-size:13px;color:var(--text-sec);"></span>
+        <button onclick="openAddTransaction()" class="btn-primary" style="width:auto;padding:8px 18px;font-size:13px;display:flex;align-items:center;gap:6px;">
+          <i class="fas fa-plus" style="font-size:11px;"></i> Add
+        </button>
+      </div>
+    </header>
+
+    <!-- Page: Dashboard -->
+    <div id="page-dashboard" class="page-content" style="padding:28px;">
+      <div id="dashStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:28px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:28px;" id="dashChartsGrid">
+        <div class="stat-card">
+          <h4 style="font-size:15px;font-weight:600;margin-bottom:16px;">Spending by Category</h4>
+          <div class="chart-container"><canvas id="dashPieChart"></canvas></div>
+        </div>
+        <div class="stat-card">
+          <h4 style="font-size:15px;font-weight:600;margin-bottom:16px;">Income vs Expenses (Last 7 Days)</h4>
+          <div class="chart-container"><canvas id="dashBarChart"></canvas></div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <h4 style="font-size:15px;font-weight:600;">Recent Transactions</h4>
+          <button onclick="navigateTo('transactions')" class="btn-secondary" style="font-size:12px;padding:6px 14px;">View All</button>
+        </div>
+        <div id="dashRecentTx"></div>
+      </div>
+    </div>
+
+    <!-- Page: Transactions -->
+    <div id="page-transactions" class="page-content" style="padding:28px;display:none;">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px;align-items:center;">
+        <input type="text" class="input-field" id="txSearch" placeholder="Search transactions..." style="max-width:260px;" oninput="renderTransactions()">
+        <select class="input-field" id="txFilterType" style="max-width:160px;" onchange="renderTransactions()">
+          <option value="all">All Types</option>
+          <option value="earning">Earnings</option>
+          <option value="expense">Expenses</option>
+        </select>
+        <select class="input-field" id="txFilterCat" style="max-width:180px;" onchange="renderTransactions()">
+          <option value="all">All Categories</option>
+        </select>
+        <input type="month" class="input-field" id="txFilterMonth" style="max-width:180px;" onchange="renderTransactions()">
+        <div style="flex:1;"></div>
+        <button onclick="openAddTransaction()" class="btn-primary" style="width:auto;padding:10px 20px;">
+          <i class="fas fa-plus" style="margin-right:6px;"></i> New Transaction
+        </button>
+      </div>
+      <div class="stat-card" style="padding:0;overflow:hidden;">
+        <div class="tx-row" style="background:var(--surface);font-size:12px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">
+          <div></div><div>Description</div><div class="hide-mobile">Category</div><div class="hide-mobile">Date</div><div style="text-align:right;">Amount</div><div></div>
+        </div>
+        <div id="txList"></div>
+      </div>
+    </div>
+
+    <!-- Page: Loans -->
+    <div id="page-loans" class="page-content" style="padding:28px;display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+        <p style="color:var(--text-sec);font-size:14px;">Track your loans and EMIs in one place</p>
+        <button onclick="openAddLoan()" class="btn-primary" style="width:auto;padding:10px 20px;">
+          <i class="fas fa-plus" style="margin-right:6px;"></i> Add Loan
+        </button>
+      </div>
+      <div id="loansList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;"></div>
+    </div>
+
+    <!-- Page: Insights -->
+    <div id="page-insights" class="page-content" style="padding:28px;display:none;">
+      <p style="color:var(--text-sec);font-size:14px;margin-bottom:24px;">AI-powered analysis to help you save more by identifying unnecessary expenses</p>
+      <div id="insightsContainer" style="display:flex;flex-direction:column;gap:16px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:28px;" id="insightChartsGrid">
+        <div class="stat-card">
+          <h4 style="font-size:15px;font-weight:600;margin-bottom:16px;">Budget Allocation (50/30/20 Rule)</h4>
+          <div class="chart-container"><canvas id="budgetChart"></canvas></div>
+        </div>
+        <div class="stat-card">
+          <h4 style="font-size:15px;font-weight:600;margin-bottom:16px;">Category Spending Trend</h4>
+          <div class="chart-container"><canvas id="trendChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page: Summaries -->
+    <div id="page-summaries" class="page-content" style="padding:28px;display:none;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;">
+        <button class="tab-btn active" onclick="switchSummaryPeriod('daily',this)">Daily</button>
+        <button class="tab-btn" onclick="switchSummaryPeriod('weekly',this)">Weekly</button>
+        <button class="tab-btn" onclick="switchSummaryPeriod('monthly',this)">Monthly</button>
+        <button class="tab-btn" onclick="switchSummaryPeriod('quarterly',this)">Quarterly</button>
+        <button class="tab-btn" onclick="switchSummaryPeriod('biyearly',this)">Bi-Yearly</button>
+        <button class="tab-btn" onclick="switchSummaryPeriod('yearly',this)">Yearly</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+        <button class="btn-secondary" onclick="navigateSummary(-1)" style="padding:8px 12px;"><i class="fas fa-chevron-left"></i></button>
+        <h3 id="summaryPeriodLabel" style="font-size:17px;font-weight:600;min-width:200px;text-align:center;"></h3>
+        <button class="btn-secondary" onclick="navigateSummary(1)" style="padding:8px 12px;"><i class="fas fa-chevron-right"></i></button>
+      </div>
+      <div id="summaryStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px;" id="summaryChartsGrid">
+        <div class="stat-card">
+          <h4 style="font-size:15px;font-weight:600;margin-bottom:16px;">Category Breakdown</h4>
+          <div class="chart-container"><canvas id="summaryPieChart"></canvas></div>
+        </div>
+        <div class="stat-card">
+          <h4 style="font-size:15px;font-weight:600;margin-bottom:16px;">Trend</h4>
+          <div class="chart-container"><canvas id="summaryBarChart"></canvas></div>
+        </div>
+      </div>
+      <div class="stat-card" style="padding:0;overflow:hidden;">
+        <div class="tx-row" style="background:var(--surface);font-size:12px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">
+          <div></div><div>Description</div><div class="hide-mobile">Category</div><div class="hide-mobile">Date</div><div style="text-align:right;">Amount</div><div></div>
+        </div>
+        <div id="summaryTxList"></div>
+      </div>
+    </div>
+
+    <!-- Page: Reports -->
+    <div id="page-reports" class="page-content" style="padding:28px;display:none;">
+      <div class="stat-card" style="max-width:600px;">
+        <h4 style="font-size:17px;font-weight:600;margin-bottom:20px;">Download Statement as PDF</h4>
+        <div style="display:grid;gap:16px;">
+          <div>
+            <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Start Date</label>
+            <input type="date" class="input-field" id="reportFrom">
+          </div>
+          <div>
+            <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">End Date</label>
+            <input type="date" class="input-field" id="reportTo">
+          </div>
+          <div>
+            <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Filter Type</label>
+            <select class="input-field" id="reportType">
+              <option value="all">All Transactions</option>
+              <option value="earning">Earnings Only</option>
+              <option value="expense">Expenses Only</option>
+            </select>
+          </div>
+          <button onclick="generatePDF()" class="btn-primary" style="margin-top:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
+            <i class="fas fa-file-pdf"></i> Generate & Download PDF
+          </button>
+        </div>
+      </div>
+      <div id="reportPreview" style="margin-top:28px;"></div>
+    </div>
+
+    <!-- Page: Profile -->
+    <div id="page-profile" class="page-content" style="padding:28px;display:none;">
+      <div style="max-width:600px;">
+        <div class="stat-card" style="margin-bottom:20px;">
+          <h4 style="font-size:17px;font-weight:600;margin-bottom:24px;">Profile Information</h4>
+          <div style="display:flex;align-items:center;gap:24px;margin-bottom:28px;">
+            <div>
+              <div id="profileAvatarContainer">
+                <div class="profile-avatar-placeholder" onclick="document.getElementById('avatarInput').click()">
+                  <i class="fas fa-camera"></i>
+                </div>
+              </div>
+              <input type="file" id="avatarInput" accept="image/*" style="display:none;" onchange="uploadAvatar(event)">
+            </div>
+            <div>
+              <h3 id="profileDisplayName" style="font-size:20px;font-weight:700;">User</h3>
+              <p id="profileDisplayEmail" style="color:var(--text-sec);font-size:13px;">email@example.com</p>
+              <p style="color:var(--text-muted);font-size:12px;margin-top:4px;">Click avatar to change photo</p>
+            </div>
+          </div>
+          <div style="display:grid;gap:16px;">
+            <div>
+              <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Full Name</label>
+              <input type="text" class="input-field" id="profileName" placeholder="Your name">
+            </div>
+            <div>
+              <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Occupation</label>
+              <input type="text" class="input-field" id="profileOccupation" placeholder="e.g. Software Engineer">
+            </div>
+            <div>
+              <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Phone Number</label>
+              <input type="tel" class="input-field" id="profilePhone" placeholder="+91 98765 43210">
+            </div>
+            <div>
+              <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Currency Symbol</label>
+              <input type="text" class="input-field" id="profileCurrency" placeholder="₹" maxlength="3" style="max-width:80px;">
+            </div>
+            <div>
+              <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Monthly Income</label>
+              <input type="number" class="input-field" id="profileIncome" placeholder="50000" min="0" step="100">
+            </div>
+            <div>
+              <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Monthly Savings Goal</label>
+              <input type="number" class="input-field" id="profileSavingsGoal" placeholder="10000" min="0" step="100">
+            </div>
+            <button onclick="saveProfile()" class="btn-primary" style="margin-top:8px;">Save Profile</button>
+          </div>
+        </div>
+
+        <div class="stat-card" style="border-color:rgba(248,113,113,0.3);">
+          <h4 style="font-size:15px;font-weight:600;color:var(--red);margin-bottom:12px;">Danger Zone</h4>
+          <p style="font-size:13px;color:var(--text-sec);margin-bottom:16px;">Delete your account and all associated data. This action cannot be undone.</p>
+          <button onclick="deleteAccount()" class="btn-danger">Delete Account</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODALS ========== -->
+
+<!-- Add/Edit Transaction Modal -->
+<div class="modal-overlay" id="txModal">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+      <h3 id="txModalTitle" style="font-size:18px;font-weight:700;">Add Transaction</h3>
+      <button onclick="closeModal('txModal')" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:18px;"><i class="fas fa-times"></i></button>
+    </div>
+    <form onsubmit="saveTransaction(event)">
+      <input type="hidden" id="txEditId">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+        <div>
+          <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Type</label>
+          <select class="input-field" id="txType" onchange="updateCategoryOptions()">
+            <option value="expense">Expense</option>
+            <option value="earning">Earning</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Category</label>
+          <select class="input-field" id="txCategory"></select>
+        </div>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Description</label>
+        <input type="text" class="input-field" id="txDescription" placeholder="What was this for?" required>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+        <div>
+          <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Amount</label>
+          <input type="number" class="input-field" id="txAmount" placeholder="0.00" required min="0.01" step="0.01">
+        </div>
+        <div>
+          <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Date</label>
+          <input type="date" class="input-field" id="txDate" required>
+        </div>
+      </div>
+      <div style="margin-bottom:20px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-sec);">
+          <input type="checkbox" id="txIsEmi" style="accent-color:var(--accent);">
+          This is an EMI payment
+        </label>
+      </div>
+      <div id="txLoanSelect" style="margin-bottom:20px;display:none;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Select Loan</label>
+        <select class="input-field" id="txLoanId"></select>
+      </div>
+      <button type="submit" class="btn-primary">Save Transaction</button>
+    </form>
+  </div>
+</div>
+
+<!-- Add Loan Modal -->
+<div class="modal-overlay" id="loanModal">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+      <h3 style="font-size:18px;font-weight:700;">Add Loan</h3>
+      <button onclick="closeModal('loanModal')" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:18px;"><i class="fas fa-times"></i></button>
+    </div>
+    <form onsubmit="saveLoan(event)">
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Loan Name</label>
+        <input type="text" class="input-field" id="loanName" placeholder="e.g. Home Loan, Car Loan" required>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+        <div>
+          <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Total Amount</label>
+          <input type="number" class="input-field" id="loanTotal" placeholder="0.00" required min="1" step="0.01">
+        </div>
+        <div>
+          <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">EMI Amount</label>
+          <input type="number" class="input-field" id="loanEmi" placeholder="0.00" required min="1" step="0.01">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+        <div>
+          <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Interest Rate (%)</label>
+          <input type="number" class="input-field" id="loanInterest" placeholder="8.5" min="0" max="100" step="0.1">
+        </div>
+        <div>
+          <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">Start Date</label>
+          <input type="date" class="input-field" id="loanStart" required>
+        </div>
+      </div>
+      <div style="margin-bottom:20px;">
+        <label style="font-size:13px;color:var(--text-sec);display:block;margin-bottom:6px;">End Date (Optional)</label>
+        <input type="date" class="input-field" id="loanEnd">
+      </div>
+      <button type="submit" class="btn-primary">Save Loan</button>
+    </form>
+  </div>
+</div>
+
+<!-- Confirm Delete Modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal-box" style="max-width:400px;text-align:center;">
+    <i class="fas fa-exclamation-triangle" style="font-size:40px;color:var(--red);margin-bottom:16px;"></i>
+    <h3 style="font-size:18px;font-weight:700;margin-bottom:8px;">Confirm Delete</h3>
+    <p id="deleteMsg" style="color:var(--text-sec);font-size:14px;margin-bottom:24px;">Are you sure you want to delete this item?</p>
+    <div style="display:flex;gap:12px;justify-content:center;">
+      <button onclick="closeModal('deleteModal')" class="btn-secondary">Cancel</button>
+      <button id="deleteConfirmBtn" class="btn-danger">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* ==================================================================
+   CONFIG & STATE
+================================================================== */
+// ⚠️ REPLACE THESE WITH YOUR SUPABASE CREDENTIALS
+const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY_HERE';
+
+let supabaseClient = null;
+let currentUser = null;
+let userProfile = null;
+let allTransactions = [];
+let allLoans = [];
+let activePage = 'dashboard';
+let summaryPeriod = 'daily';
+let summaryDate = new Date();
+let chartInstances = {};
+
+const EXPENSE_CATEGORIES = [
+  'Groceries', 'Rent', 'Utilities', 'Transport', 'Healthcare',
+  'Dining Out', 'Entertainment', 'Shopping', 'Subscriptions',
+  'Travel', 'Education', 'EMI', 'Insurance', 'Extra'
+];
+const EARNING_CATEGORIES = [
+  'Salary', 'Freelance', 'Business', 'Investment', 'Rental Income',
+  'Bonus', 'Gift', 'Refund', 'Other'
+];
+
+const CAT_COLORS = {
+  'Groceries':'#34d399','Rent':'#60a5fa','Utilities':'#a78bfa','Transport':'#fbbf24',
+  'Healthcare':'#f87171','Dining Out':'#fb923c','Entertainment':'#e879f9',
+  'Shopping':'#f472b6','Subscriptions':'#38bdf8','Travel':'#2dd4bf',
+  'Education':'#818cf8','EMI':'#fca5a5','Insurance':'#94a3b8','Extra':'#ef4444',
+  'Salary':'#34d399','Freelance':'#60a5fa','Business':'#fbbf24',
+  'Investment':'#a78bfa','Rental Income':'#2dd4bf','Bonus':'#f472b6',
+  'Gift':'#e879f9','Refund':'#94a3b8','Other':'#6b7280'
+};
+
+/* ==================================================================
+   UTILITY FUNCTIONS
+================================================================== */
+function fmt(n) {
+  const c = userProfile?.currency || '₹';
+  return c + Number(n||0).toLocaleString('en-IN', {minimumFractionDigits:0, maximumFractionDigits:2});
+}
+
+function fmtDate(d) {
+  const dt = new Date(d);
+  return dt.toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'});
+}
+
+function fmtDateShort(d) {
+  const dt = new Date(d);
+  return dt.toLocaleDateString('en-IN', {day:'numeric', month:'short'});
+}
+
+function showToast(msg, type='success') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  const icons = {success:'fa-check-circle', error:'fa-times-circle', info:'fa-info-circle'};
+  t.innerHTML = `<i class="fas ${icons[type]||icons.info}"></i> ${msg}`;
+  c.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity 0.3s'; setTimeout(()=>t.remove(),300); },3500);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+
+function getDateRange(period, baseDate) {
+  const d = new Date(baseDate);
+  let start, end, label;
+  switch(period) {
+    case 'daily':
+      start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      end = new Date(start); end.setDate(end.getDate()+1);
+      label = fmtDate(start);
+      break;
+    case 'weekly': {
+      const day = d.getDay();
+      start = new Date(d); start.setDate(d.getDate() - (day===0?6:day-1));
+      end = new Date(start); end.setDate(end.getDate()+7);
+      label = `${fmtDateShort(start)} — ${fmtDateShort(new Date(end.getDate()-1))}`;
+      break;
+    }
+    case 'monthly':
+      start = new Date(d.getFullYear(), d.getMonth(), 1);
+      end = new Date(d.getFullYear(), d.getMonth()+1, 1);
+      label = d.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+      break;
+    case 'quarterly': {
+      const q = Math.floor(d.getMonth()/3);
+      start = new Date(d.getFullYear(), q*3, 1);
+      end = new Date(d.getFullYear(), q*3+3, 1);
+      label = `Q${q+1} ${d.getFullYear()}`;
+      break;
+    }
+    case 'biyearly': {
+      const h = d.getMonth() < 6 ? 0 : 1;
+      start = new Date(d.getFullYear(), h*6, 1);
+      end = new Date(d.getFullYear(), h*6+6, 1);
+      label = `H${h+1} ${d.getFullYear()}`;
+      break;
+    }
+    case 'yearly':
+      start = new Date(d.getFullYear(), 0, 1);
+      end = new Date(d.getFullYear()+1, 0, 1);
+      label = `Year ${d.getFullYear()}`;
+      break;
+  }
+  return {start, end, label};
+}
+
+function filterByDate(tx, start, end) {
+  const d = new Date(tx.transaction_date);
+  return d >= start && d < end;
+}
+
+function destroyChart(key) {
+  if(chartInstances[key]) { chartInstances[key].destroy(); delete chartInstances[key]; }
+}
+
+/* ==================================================================
+   SUPABASE INIT
+================================================================== */
+function initSupabase() {
+  if(SUPABASE_URL === 'https://YOUR_PROJECT_ID.supabase.co') {
+    // Demo mode — use localStorage
+    console.warn('Supabase not configured. Running in demo mode with localStorage.');
+    return null;
+  }
+  return supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+/* ==================================================================
+   DEMO MODE (localStorage fallback when Supabase isn't configured)
+================================================================== */
+const DemoDB = {
+  _users: JSON.parse(localStorage.getItem('fp_users')||'{}'),
+  _tx: JSON.parse(localStorage.getItem('fp_transactions')||'[]'),
+  _loans: JSON.parse(localStorage.getItem('fp_loans')||'[]'),
+  _profiles: JSON.parse(localStorage.getItem('fp_profiles')||'{}'),
+  _save() {
+    localStorage.setItem('fp_users', JSON.stringify(this._users));
+    localStorage.setItem('fp_transactions', JSON.stringify(this._tx));
+    localStorage.setItem('fp_loans', JSON.stringify(this._loans));
+    localStorage.setItem('fp_profiles', JSON.stringify(this._profiles));
+  },
+  async signUp(email, password, name) {
+    if(this._users[email]) throw new Error('User already exists');
+    const id = 'demo_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
+    this._users[email] = {id, email, password, name, created_at:new Date().toISOString()};
+    this._profiles[id] = {user_id:id, name, occupation:'', phone:'', profile_image:'', monthly_income:0, savings_goal:0};
+    this._save();
+    return {user:{id, email}, session:{access_token:'demo_token_'+id}};
+  },
+  async signIn(email, password) {
+    const u = this._users[email];
+    if(!u || u.password !== password) throw new Error('Invalid credentials');
+    return {user:{id:u.id, email:u.email}, session:{access_token:'demo_token_'+u.id}};
+  },
+  async getProfile(userId) {
+    return this._profiles[userId] || null;
+  },
+  async updateProfile(userId, data) {
+    if(!this._profiles[userId]) this._profiles[userId] = {user_id:userId};
+    Object.assign(this._profiles[userId], data, {updated_at:new Date().toISOString()});
+    this._save();
+    return this._profiles[userId];
+  },
+  async getTransactions(userId) {
+    return this._tx.filter(t=>t.user_id===userId);
+  },
+  async insertTransaction(tx) {
+    tx.id = 'tx_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+    tx.created_at = new Date().toISOString();
+    this._tx.push(tx);
+    this._save();
+    return tx;
+  },
+  async updateTransaction(id, data) {
+    const i = this._tx.findIndex(t=>t.id===id);
+    if(i>=0) { Object.assign(this._tx[i], data); this._save(); return this._tx[i]; }
+    throw new Error('Not found');
+  },
+  async deleteTransaction(id) {
+    this._tx = this._tx.filter(t=>t.id!==id);
+    this._save();
+  },
+  async getLoans(userId) {
+    return this._loans.filter(l=>l.user_id===userId);
+  },
+  async insertLoan(loan) {
+    loan.id = 'loan_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+    loan.created_at = new Date().toISOString();
+    loan.status = 'active';
+    this._loans.push(loan);
+    this._save();
+    return loan;
+  },
+  async updateLoan(id, data) {
+    const i = this._loans.findIndex(l=>l.id===id);
+    if(i>=0) { Object.assign(this._loans[i], data); this._save(); return this._loans[i]; }
+    throw new Error('Not found');
+  },
+  async deleteLoan(id) {
+    this._loans = this._loans.filter(l=>l.id!==id);
+    this._save();
+  },
+  async deleteAccount(userId) {
+    this._tx = this._tx.filter(t=>t.user_id!==userId);
+    this._loans = this._loans.filter(l=>l.user_id!==userId);
+    delete this._profiles[userId];
+    for(const email in this._users) {
+      if(this._users[email].id===userId) delete this._users[email];
+    }
+    this._save();
+  }
+};
+
+/* ==================================================================
+   DATA ACCESS LAYER (abstracts Supabase vs Demo)
+================================================================== */
+const DB = {
+  async getProfile() {
+    if(!currentUser) return null;
+    if(supabaseClient) {
+      const {data} = await supabaseClient.from('profiles').select('*').eq('user_id',currentUser.id).single();
+      return data;
+    }
+    return DemoDB.getProfile(currentUser.id);
+  },
+  async updateProfile(data) {
+    if(supabaseClient) {
+      const {data:updated} = await supabaseClient.from('profiles').upsert({...data, user_id:currentUser.id}).select().single();
+      return updated;
+    }
+    return DemoDB.updateProfile(currentUser.id, data);
+  },
+  async getTransactions() {
+    if(supabaseClient) {
+      const {data} = await supabaseClient.from('transactions').select('*').eq('user_id',currentUser.id).order('transaction_date',{ascending:false});
+      return data||[];
+    }
+    return DemoDB.getTransactions(currentUser.id);
+  },
+  async insertTransaction(tx) {
+    const fullTx = {...tx, user_id:currentUser.id};
+    if(supabaseClient) {
+      const {data} = await supabaseClient.from('transactions').insert(fullTx).select().single();
+      return data;
+    }
+    return DemoDB.insertTransaction(fullTx);
+  },
+  async updateTransaction(id, data) {
+    if(supabaseClient) {
+      const {data} = await supabaseClient.from('transactions').update(data).eq('id',id).select().single();
+      return data;
+    }
+    return DemoDB.updateTransaction(id, data);
+  },
+  async deleteTransaction(id) {
+    if(supabaseClient) {
+      await supabaseClient.from('transactions').delete().eq('id',id);
+    } else {
+      await DemoDB.deleteTransaction(id);
+    }
+  },
+  async getLoans() {
+    if(supabaseClient) {
+      const {data} = await supabaseClient.from('loans').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false});
+      return data||[];
+    }
+    return DemoDB.getLoans(currentUser.id);
+  },
+  async insertLoan(loan) {
+    const fullLoan = {...loan, user_id:currentUser.id};
+    if(supabaseClient) {
+      const {data} = await supabaseClient.from('loans').insert(fullLoan).select().single();
+      return data;
+    }
+    return DemoDB.insertLoan(fullLoan);
+  },
+  async updateLoan(id, data) {
+    if(supabaseClient) {
+      const {data} = await supabaseClient.from('loans').update(data).eq('id',id).select().single();
+      return data;
+    }
+    return DemoDB.updateLoan(id, data);
+  },
+  async deleteLoan(id) {
+    if(supabaseClient) {
+      await supabaseClient.from('loans').delete().eq('id',id);
+    } else {
+      await DemoDB.deleteLoan(id);
+    }
+  },
+  async deleteAccount() {
+    if(supabaseClient) {
+      await supabaseClient.from('transactions').delete().eq('user_id',currentUser.id);
+      await supabaseClient.from('loans').delete().eq('user_id',currentUser.id);
+      await supabaseClient.from('profiles').delete().eq('user_id',currentUser.id);
+      // For full user deletion, you'd need to call a Supabase Edge Function or admin API
+    } else {
+      await DemoDB.deleteAccount(currentUser.id);
+    }
+  }
+};
+
+/* ==================================================================
+   AUTH FUNCTIONS
+================================================================== */
+function toggleAuthMode() {
+  const login = document.getElementById('loginForm');
+  const reg = document.getElementById('registerForm');
+  const sub = document.getElementById('authSubtitle');
+  if(login.style.display === 'none') {
+    login.style.display = 'block'; reg.style.display = 'none';
+    sub.textContent = 'Sign in to track your finances';
+  } else {
+    login.style.display = 'none'; reg.style.display = 'block';
+    sub.textContent = 'Create your free account';
+  }
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPassword').value;
+  const btn = document.getElementById('loginBtn');
+  btn.textContent = 'Signing in...'; btn.disabled = true;
+  try {
+    if(supabaseClient) {
+      const {data, error} = await supabaseClient.auth.signInWithPassword({email, password:pass});
+      if(error) throw error;
+      currentUser = data.user;
+    } else {
+      const result = await DemoDB.signIn(email, pass);
+      currentUser = result.user;
+    }
+    await onAuthSuccess();
+  } catch(err) {
+    showToast(err.message || 'Login failed', 'error');
+  }
+  btn.textContent = 'Sign In'; btn.disabled = false;
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass = document.getElementById('regPassword').value;
+  const confirm = document.getElementById('regConfirm').value;
+  if(pass !== confirm) { showToast('Passwords do not match', 'error'); return; }
+  const btn = document.getElementById('regBtn');
+  btn.textContent = 'Creating account...'; btn.disabled = true;
+  try {
+    if(supabaseClient) {
+      const {data, error} = await supabaseClient.auth.signUp({email, password:pass, options:{data:{name}}});
+      if(error) throw error;
+      currentUser = data.user;
+      // Create profile
+      await supabaseClient.from('profiles').upsert({user_id:currentUser.id, name, occupation:'', phone:'', profile_image:'', monthly_income:0, savings_goal:0});
+    } else {
+      const result = await DemoDB.signUp(email, pass, name);
+      currentUser = result.user;
+    }
+    await onAuthSuccess();
+    showToast('Account created successfully!', 'success');
+  } catch(err) {
+    showToast(err.message || 'Registration failed', 'error');
+  }
+  btn.textContent = 'Create Account'; btn.disabled = false;
+}
+
+async function handleLogout() {
+  if(supabaseClient) await supabaseClient.auth.signOut();
+  currentUser = null; userProfile = null; allTransactions = []; allLoans = [];
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('appContainer').style.display = 'none';
+}
+
+async function onAuthSuccess() {
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('appContainer').style.display = 'block';
+  await loadAllData();
+  navigateTo('dashboard');
+  checkResponsive();
+}
+
+/* ==================================================================
+   DATA LOADING
+================================================================== */
+async function loadAllData() {
+  userProfile = await DB.getProfile();
+  if(!userProfile) {
+    userProfile = {user_id:currentUser.id, name:currentUser.user_metadata?.name||'', occupation:'', phone:'', profile_image:'', monthly_income:0, savings_goal:0, currency:'₹'};
+    await DB.updateProfile(userProfile);
+  }
+  allTransactions = await DB.getTransactions() || [];
+  allLoans = await DB.getLoans() || [];
+  updateSidebarInfo();
+  updateTopBarDate();
+}
+
+function updateSidebarInfo() {
+  const name = userProfile?.name || currentUser?.email?.split('@')[0] || 'User';
+  document.getElementById('sidebarName').textContent = name;
+  const avatarEl = document.getElementById('sidebarAvatar');
+  if(userProfile?.profile_image) {
+    avatarEl.innerHTML = `<img src="${userProfile.profile_image}" style="width:100%;height:100%;object-fit:cover;">`;
+  } else {
+    avatarEl.innerHTML = `<i class="fas fa-user" style="color:var(--text-muted);font-size:14px;"></i>`;
+  }
+}
+
+function updateTopBarDate() {
+  document.getElementById('topBarDate').textContent = new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+
+/* ==================================================================
+   NAVIGATION
+================================================================== */
+function navigateTo(page) {
+  activePage = page;
+  document.querySelectorAll('.page-content').forEach(p=>p.style.display='none');
+  document.getElementById('page-'+page).style.display = 'block';
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    n.classList.toggle('active', n.dataset.page===page);
+  });
+  const titles = {dashboard:'Dashboard',transactions:'Transactions',loans:'Loans & EMIs',insights:'Smart Insights',summaries:'Summaries',reports:'Reports',profile:'Profile'};
+  document.getElementById('pageTitle').textContent = titles[page]||page;
+
+  // Render page content
+  switch(page) {
+    case 'dashboard': renderDashboard(); break;
+    case 'transactions': renderTransactions(); break;
+    case 'loans': renderLoans(); break;
+    case 'insights': renderInsights(); break;
+    case 'summaries': renderSummary(); break;
+    case 'reports': initReportDates(); break;
+    case 'profile': renderProfile(); break;
+  }
+  closeMobileSidebar();
+}
+
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const mc = document.getElementById('mainContent');
+  const ov = document.getElementById('mobileOverlay');
+  sb.classList.toggle('mobile-open');
+  ov.style.display = sb.classList.contains('mobile-open') ? 'block' : 'none';
+}
+
+function closeMobileSidebar() {
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('mobileOverlay').style.display = 'none';
+}
+
+function checkResponsive() {
+  const btn = document.getElementById('menuToggle');
+  if(window.innerWidth <= 768) {
+    btn.style.display = 'block';
+    document.getElementById('dashChartsGrid').style.gridTemplateColumns = '1fr';
+    document.getElementById('insightChartsGrid').style.gridTemplateColumns = '1fr';
+    document.getElementById('summaryChartsGrid').style.gridTemplateColumns = '1fr';
+  } else {
+    btn.style.display = 'none';
+    document.getElementById('dashChartsGrid').style.gridTemplateColumns = '1fr 1fr';
+    document.getElementById('insightChartsGrid').style.gridTemplateColumns = '1fr 1fr';
+    document.getElementById('summaryChartsGrid').style.gridTemplateColumns = '1fr 1fr';
+  }
+}
+window.addEventListener('resize', checkResponsive);
+
+/* ==================================================================
+   DASHBOARD
+================================================================== */
+function renderDashboard() {
+  const now = new Date();
+  const thisMonth = getDateRange('monthly', now);
+  const monthTx = allTransactions.filter(t=>filterByDate(t, thisMonth.start, thisMonth.end));
+
+  const totalEarnings = monthTx.filter(t=>t.type==='earning').reduce((s,t)=>s+Number(t.amount),0);
+  const totalExpenses = monthTx.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
+  const netSavings = totalEarnings - totalExpenses;
+  const savingsRate = totalEarnings > 0 ? ((netSavings/totalEarnings)*100) : 0;
+  const emiThisMonth = monthTx.filter(t=>t.is_emi).reduce((s,t)=>s+Number(t.amount),0);
+
+  document.getElementById('dashStats').innerHTML = `
+    <div class="stat-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <span style="font-size:12px;color:var(--text-sec);text-transform:uppercase;letter-spacing:0.5px;">Earnings</span>
+        <div style="width:32px;height:32px;border-radius:8px;background:var(--green-dim);display:flex;align-items:center;justify-content:center;">
+          <i class="fas fa-arrow-down" style="color:var(--green);font-size:13px;"></i>
+        </div>
+      </div>
+      <div style="font-size:24px;font-weight:700;font-family:'Space Grotesk';color:var(--green);">${fmt(totalEarnings)}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">This month</div>
+    </div>
+    <div class="stat-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <span style="font-size:12px;color:var(--text-sec);text-transform:uppercase;letter-spacing:0.5px;">Expenses</span>
+        <div style="width:32px;height:32px;border-radius:8px;background:var(--red-dim);display:flex;align-items:center;justify-content:center;">
+          <i class="fas fa-arrow-up" style="color:var(--red);font-size:13px;"></i>
+        </div>
+      </div>
+      <div style="font-size:24px;font-weight:700;font-family:'Space Grotesk';color:var(--red);">${fmt(totalExpenses)}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">This month</div>
+    </div>
+    <div class="stat-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <span style="font-size:12px;color:var(--text-sec);text-transform:uppercase;letter-spacing:0.5px;">Net Savings</span>
+        <div style="width:32px;height:32px;border-radius:8px;background:${netSavings>=0?'var(--green-dim)':'var(--red-dim)'};display:flex;align-items:center;justify-content:center;">
+          <i class="fas fa-${netSavings>=0?'piggy-bank':'exclamation-circle'}" style="color:${netSavings>=0?'var(--green)':'var(--red)'};font-size:13px;"></i>
+        </div>
+      </div>
+      <div style="font-size:24px;font-weight:700;font-family:'Space Grotesk';color:${netSavings>=0?'var(--green)':'var(--red)'};">${fmt(netSavings)}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${savingsRate.toFixed(1)}% savings rate</div>
+    </div>
+    <div class="stat-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <span style="font-size:12px;color:var(--text-sec);text-transform:uppercase;letter-spacing:0.5px;">EMI Burden</span>
+        <div style="width:32px;height:32px;border-radius:8px;background:var(--purple-dim);display:flex;align-items:center;justify-content:center;">
+          <i class="fas fa-credit-card" style="color:var(--purple);font-size:13px;"></i>
+        </div>
+      </div>
+      <div style="font-size:24px;font-weight:700;font-family:'Space Grotesk';color:var(--purple);">${fmt(emiThisMonth)}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${totalEarnings>0?((emiThisMonth/totalEarnings)*100).toFixed(1):0}% of income</div>
+    </div>
+  `;
+
+  // Pie chart - expense categories
+  const catData = {};
+  monthTx.filter(t=>t.type==='expense').forEach(t=>{
+    catData[t.category] = (catData[t.category]||0) + Number(t.amount);
+  });
+  destroyChart('dashPie');
+  const pieCtx = document.getElementById('dashPieChart').getContext('2d');
+  if(Object.keys(catData).length > 0) {
+    chartInstances.dashPie = new Chart(pieCtx, {
+      type:'doughnut',
+      data:{
+        labels:Object.keys(catData),
+        datasets:[{data:Object.values(catData), backgroundColor:Object.keys(catData).map(c=>CAT_COLORS[c]||'#6b7280'), borderWidth:0, hoverOffset:6}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:11},padding:8,boxWidth:12}}},cutout:'65%'}
+    });
+  } else {
+    pieCtx.clearRect(0,0,pieCtx.canvas.width,pieCtx.canvas.height);
+    pieCtx.fillStyle = '#5a6070'; pieCtx.font = '13px DM Sans'; pieCtx.textAlign = 'center';
+    pieCtx.fillText('No expense data this month', pieCtx.canvas.width/2, pieCtx.canvas.height/2);
+  }
+
+  // Bar chart - last 7 days
+  const last7 = [];
+  for(let i=6;i>=0;i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const ds = d.toISOString().split('T')[0];
+    const dayTx = allTransactions.filter(t=>t.transaction_date===ds);
+    last7.push({
+      label: d.toLocaleDateString('en-IN',{weekday:'short'}),
+      earnings: dayTx.filter(t=>t.type==='earning').reduce((s,t)=>s+Number(t.amount),0),
+      expenses: dayTx.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0)
+    });
+  }
+  destroyChart('dashBar');
+  chartInstances.dashBar = new Chart(document.getElementById('dashBarChart').getContext('2d'), {
+    type:'bar',
+    data:{
+      labels:last7.map(d=>d.label),
+      datasets:[
+        {label:'Earnings',data:last7.map(d=>d.earnings),backgroundColor:'rgba(52,211,153,0.7)',borderRadius:4,barPercentage:0.6},
+        {label:'Expenses',data:last7.map(d=>d.expenses),backgroundColor:'rgba(248,113,113,0.7)',borderRadius:4,barPercentage:0.6}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{color:'#5a6070',font:{size:11}}},y:{grid:{color:'#2a2e3d'},ticks:{color:'#5a6070',font:{size:11}}}},plugins:{legend:{labels:{color:'#94a3b8',font:{size:11},boxWidth:12}}}}
+  });
+
+  // Recent transactions
+  const recent = allTransactions.slice(0, 6);
+  if(recent.length === 0) {
+    document.getElementById('dashRecentTx').innerHTML = `<div class="empty-state"><i class="fas fa-receipt"></i><p>No transactions yet. Add your first one!</p></div>`;
+  } else {
+    document.getElementById('dashRecentTx').innerHTML = recent.map(t=>txRowHTML(t, false)).join('');
+  }
+}
+
+/* ==================================================================
+   TRANSACTIONS
+================================================================== */
+function renderTransactions() {
+  const search = (document.getElementById('txSearch')?.value||'').toLowerCase();
+  const typeFilter = document.getElementById('txFilterType')?.value||'all';
+  const catFilter = document.getElementById('txFilterCat')?.value||'all';
+  const monthFilter = document.getElementById('txFilterMonth')?.value||'';
+
+  // Populate category filter
+  const catSelect = document.getElementById('txFilterCat');
+  const currentCatVal = catSelect.value;
+  const cats = [...new Set(allTransactions.map(t=>t.category))].sort();
+  catSelect.innerHTML = '<option value="all">All Categories</option>' + cats.map(c=>`<option value="${c}" ${c===currentCatVal?'selected':''}>${c}</option>`).join('');
+
+  let filtered = allTransactions.filter(t => {
+    if(search && !t.description?.toLowerCase().includes(search) && !t.category?.toLowerCase().includes(search)) return false;
+    if(typeFilter!=='all' && t.type!==typeFilter) return false;
+    if(catFilter!=='all' && t.category!==catFilter) return false;
+    if(monthFilter && !t.transaction_date?.startsWith(monthFilter)) return false;
+    return true;
+  });
+
+  const list = document.getElementById('txList');
+  if(filtered.length === 0) {
+    list.innerHTML = `<div class="empty-state"><i class="fas fa-search"></i><p>No transactions found</p></div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(t=>txRowHTML(t, true)).join('');
+}
+
+function txRowHTML(t, showActions) {
+  const isEarn = t.type === 'earning';
+  const icon = isEarn ? 'fa-arrow-down' : 'fa-arrow-up';
+  const color = isEarn ? 'var(--green)' : 'var(--red)';
+  const bgColor = isEarn ? 'var(--green-dim)' : 'var(--red-dim)';
+  const catColor = CAT_COLORS[t.category] || '#6b7280';
+  const sign = isEarn ? '+' : '-';
+  return `<div class="tx-row">
+    <div style="width:36px;height:36px;border-radius:8px;background:${bgColor};display:flex;align-items:center;justify-content:center;">
+      <i class="fas ${icon}" style="color:${color};font-size:12px;"></i>
+    </div>
+    <div>
+      <div style="font-size:14px;font-weight:500;">${t.description||'—'}</div>
+      ${t.is_emi?'<span style="font-size:10px;color:var(--purple);background:var(--purple-dim);padding:1px 6px;border-radius:4px;">EMI</span>':''}
+    </div>
+    <div class="hide-mobile"><span class="cat-badge" style="background:${catColor}20;color:${catColor};">${t.category}</span></div>
+    <div class="hide-mobile" style="font-size:13px;color:var(--text-sec);">${fmtDate(t.transaction_date)}</div>
+    <div style="text-align:right;font-weight:600;color:${color};font-family:'Space Grotesk';">${sign}${fmt(t.amount).slice(1)}</div>
+    <div style="text-align:right;">
+      ${showActions ? `<button onclick="editTransaction('${t.id}')" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px 6px;font-size:13px;" title="Edit"><i class="fas fa-pen"></i></button>
+      <button onclick="confirmDeleteTx('${t.id}')" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px 6px;font-size:13px;" title="Delete"><i class="fas fa-trash"></i></button>` : ''}
+    </div>
+  </div>`;
+}
+
+function updateCategoryOptions() {
+  const type = document.getElementById('txType').value;
+  const cats = type === 'earning' ? EARNING_CATEGORIES : EXPENSE_CATEGORIES;
+  document.getElementById('txCategory').innerHTML = cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+}
+
+function openAddTransaction() {
+  document.getElementById('txModalTitle').textContent = 'Add Transaction';
+  document.getElementById('txEditId').value = '';
+  document.getElementById('txType').value = 'expense';
+  document.getElementById('txDescription').value = '';
+  document.getElementById('txAmount').value = '';
+  document.getElementById('txDate').value = todayStr();
+  document.getElementById('txIsEmi').checked = false;
+  document.getElementById('txLoanSelect').style.display = 'none';
+  updateCategoryOptions();
+  populateLoanSelect();
+  openModal('txModal');
+}
+
+async function editTransaction(id) {
+  const t = allTransactions.find(tx=>tx.id===id);
+  if(!t) return;
+  document.getElementById('txModalTitle').textContent = 'Edit Transaction';
+  document.getElementById('txEditId').value = t.id;
+  document.getElementById('txType').value = t.type;
+  updateCategoryOptions();
+  document.getElementById('txCategory').value = t.category;
+  document.getElementById('txDescription').value = t.description||'';
+  document.getElementById('txAmount').value = t.amount;
+  document.getElementById('txDate').value = t.transaction_date;
+  document.getElementById('txIsEmi').checked = t.is_emi||false;
+  document.getElementById('txLoanSelect').style.display = t.is_emi ? 'block' : 'none';
+  populateLoanSelect();
+  if(t.loan_id) document.getElementById('txLoanId').value = t.loan_id;
+  openModal('txModal');
+}
+
+function populateLoanSelect() {
+  const sel = document.getElementById('txLoanId');
+  sel.innerHTML = '<option value="">-- Select Loan --</option>' +
+    allLoans.filter(l=>l.status==='active').map(l=>`<option value="${l.id}">${l.name} (${fmt(l.emi_amount)}/mo)</option>`).join('');
+}
+
+document.getElementById('txIsEmi').addEventListener('change', function() {
+  document.getElementById('txLoanSelect').style.display = this.checked ? 'block' : 'none';
+});
+
+async function saveTransaction(e) {
+  e.preventDefault();
+  const editId = document.getElementById('txEditId').value;
+  const data = {
+    type: document.getElementById('txType').value,
+    category: document.getElementById('txCategory').value,
+    description: document.getElementById('txDescription').value.trim(),
+    amount: parseFloat(document.getElementById('txAmount').value),
+    transaction_date: document.getElementById('txDate').value,
+    is_emi: document.getElementById('txIsEmi').checked,
+    loan_id: document.getElementById('txIsEmi').checked ? document.getElementById('txLoanId').value : null
+  };
+
+  try {
+    if(editId) {
+      await DB.updateTransaction(editId, data);
+      const i = allTransactions.findIndex(t=>t.id===editId);
+      if(i>=0) allTransactions[i] = {...allTransactions[i], ...data};
+      showToast('Transaction updated');
+    } else {
+      const newTx = await DB.insertTransaction(data);
+      allTransactions.unshift(newTx);
+      showToast('Transaction added');
+    }
+    closeModal('txModal');
+    if(activePage==='dashboard') renderDashboard();
+    if(activePage==='transactions') renderTransactions();
+    if(activePage==='summaries') renderSummary();
+  } catch(err) {
+    showToast(err.message||'Failed to save', 'error');
+  }
+}
+
+function confirmDeleteTx(id) {
+  document.getElementById('deleteMsg').textContent = 'Are you sure you want to delete this transaction?';
+  document.getElementById('deleteConfirmBtn').onclick = async ()=> {
+    try {
+      await DB.deleteTransaction(id);
+      allTransactions = allTransactions.filter(t=>t.id!==id);
+      showToast('Transaction deleted');
+      closeModal('deleteModal');
+      if(activePage==='dashboard') renderDashboard();
+      if(activePage==='transactions') renderTransactions();
+      if(activePage==='summaries') renderSummary();
+    } catch(err) { showToast(err.message||'Delete failed','error'); }
+  };
+  openModal('deleteModal');
+}
+
+/* ==================================================================
+   LOANS
+================================================================== */
+function renderLoans() {
+  const list = document.getElementById('loansList');
+  if(allLoans.length === 0) {
+    list.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><i class="fas fa-hand-holding-usd"></i><p>No loans added yet</p></div>`;
+    return;
+  }
+  list.innerHTML = allLoans.map(l => {
+    const paid = Number(l.total_amount) - Number(l.remaining_amount);
+    const pct = Number(l.total_amount) > 0 ? (paid/Number(l.total_amount))*100 : 0;
+    const emiCount = Number(l.emi_amount) > 0 ? Math.ceil(Number(l.remaining_amount)/Number(l.emi_amount)) : 0;
+    const isActive = l.status === 'active';
+    return `<div class="stat-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div>
+          <h4 style="font-size:16px;font-weight:600;">${l.name}</h4>
+          <span style="font-size:12px;color:${isActive?'var(--green)':'var(--text-muted)'};background:${isActive?'var(--green-dim)':'var(--surface)'};padding:2px 8px;border-radius:4px;">${isActive?'Active':'Closed'}</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button onclick="markLoanPaid('${l.id}')" class="btn-secondary" style="padding:6px 10px;font-size:11px;" ${!isActive?'disabled style="opacity:0.4;padding:6px 10px;font-size:11px;"':''}>Mark Paid</button>
+          <button onclick="confirmDeleteLoan('${l.id}')" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:6px;font-size:13px;"><i class="fas fa-trash"></i></button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+        <div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Total</div><div style="font-size:16px;font-weight:600;font-family:'Space Grotesk';">${fmt(l.total_amount)}</div></div>
+        <div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Remaining</div><div style="font-size:16px;font-weight:600;font-family:'Space Grotesk';color:var(--red);">${fmt(l.remaining_amount)}</div></div>
+        <div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">EMI</div><div style="font-size:16px;font-weight:600;font-family:'Space Grotesk';">${fmt(l.emi_amount)}/mo</div></div>
+        <div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">EMIs Left</div><div style="font-size:16px;font-weight:600;font-family:'Space Grotesk';">${emiCount}</div></div>
+      </div>
+      ${l.interest_rate?`<div style="font-size:12px;color:var(--text-sec);margin-bottom:12px;">Interest Rate: ${l.interest_rate}%</div>`:''}
+      <div class="progress-bar"><div class="progress-bar-fill" style="width:${pct}%;background:var(--green);"></div></div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">${pct.toFixed(1)}% paid — Started ${fmtDate(l.start_date)}</div>
+    </div>`;
+  }).join('');
+}
+
+function openAddLoan() {
+  document.getElementById('loanName').value = '';
+  document.getElementById('loanTotal').value = '';
+  document.getElementById('loanEmi').value = '';
+  document.getElementById('loanInterest').value = '';
+  document.getElementById('loanStart').value = todayStr();
+  document.getElementById('loanEnd').value = '';
+  openModal('loanModal');
+}
+
+async function saveLoan(e) {
+  e.preventDefault();
+  const data = {
+    name: document.getElementById('loanName').value.trim(),
+    total_amount: parseFloat(document.getElementById('loanTotal').value),
+    emi_amount: parseFloat(document.getElementById('loanEmi').value),
+    interest_rate: parseFloat(document.getElementById('loanInterest').value) || null,
+    start_date: document.getElementById('loanStart').value,
+    end_date: document.getElementById('loanEnd').value || null,
+    remaining_amount: parseFloat(document.getElementById('loanTotal').value),
+    status: 'active'
+  };
+  try {
+    const newLoan = await DB.insertLoan(data);
+    allLoans.unshift(newLoan);
+    showToast('Loan added');
+    closeModal('loanModal');
+    renderLoans();
+  } catch(err) { showToast(err.message||'Failed','error'); }
+}
+
+async function markLoanPaid(id) {
+  try {
+    await DB.updateLoan(id, {remaining_amount:0, status:'closed'});
+    const l = allLoans.find(x=>x.id===id);
+    if(l) { l.remaining_amount = 0; l.status = 'closed'; }
+    showToast('Loan marked as paid');
+    renderLoans();
+  } catch(err) { showToast(err.message||'Failed','error'); }
+}
+
+function confirmDeleteLoan(id) {
+  document.getElementById('deleteMsg').textContent = 'Delete this loan? EMI transactions linked to it will remain.';
+  document.getElementById('deleteConfirmBtn').onclick = async ()=> {
+    try {
+      await DB.deleteLoan(id);
+      allLoans = allLoans.filter(l=>l.id!==id);
+      showToast('Loan deleted');
+      closeModal('deleteModal');
+      renderLoans();
+    } catch(err) { showToast(err.message||'Failed','error'); }
+  };
+  openModal('deleteModal');
+}
+
+/* ==================================================================
+   SMART INSIGHTS
+================================================================== */
+function renderInsights() {
+  const now = new Date();
+  const thisMonth = getDateRange('monthly', now);
+  const lastMonth = getDateRange('monthly', new Date(now.getFullYear(), now.getMonth()-1, 1));
+  const monthTx = allTransactions.filter(t=>filterByDate(t, thisMonth.start, thisMonth.end));
+  const lastMonthTx = allTransactions.filter(t=>filterByDate(t, lastMonth.start, lastMonth.end));
+  const income = userProfile?.monthly_income || monthTx.filter(t=>t.type==='earning').reduce((s,t)=>s+Number(t.amount),0);
+  const totalExp = monthTx.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
+  const totalExpLast = lastMonthTx.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
+
+  const catSpending = {};
+  monthTx.filter(t=>t.type==='expense').forEach(t=>{
+    catSpending[t.category] = (catSpending[t.category]||0) + Number(t.amount);
+  });
+  const catSpendingLast = {};
+  lastMonthTx.filter(t=>t.type==='expense').forEach(t=>{
+    catSpendingLast[t.category] = (catSpendingLast[t.category]||0) + Number(t.amount);
+  });
+
+  const wants = ['Dining Out','Entertainment','Shopping','Subscriptions','Travel','Extra'];
+  const needs = ['Groceries','Rent','Utilities','Transport','Healthcare','EMI','Insurance','Education'];
+  const wantTotal = wants.reduce((s,c)=>s+(catSpending[c]||0), 0);
+  const needTotal = needs.reduce((s,c)=>s+(catSpending[c]||0), 0);
+  const savingsAmount = Math.max(0, income - totalExp);
+
+  const insights = [];
+
+  // 50/30/20 Rule Check
+  const wantPct = income > 0 ? (wantTotal/income)*100 : 0;
+  const needPct = income > 0 ? (needTotal/income)*100 : 0;
+  const savePct = income > 0 ? (savingsAmount/income)*100 : 0;
+
+  if(income > 0) {
+    if(wantPct > 30) {
+      const excess = wantTotal - (income*0.30);
+      insights.push({type:'danger', icon:'fa-exclamation-triangle', title:'Discretionary Spending Exceeds Limit',
+        desc:`Your "wants" spending is ${wantPct.toFixed(1)}% of income (recommended: 30%). You could save ${fmt(excess)} more by cutting back on non-essentials.`,
+        saving:excess, categories:wants.filter(c=>catSpending[c]>0)});
+    }
+    if(needPct > 50) {
+      insights.push({type:'warning', icon:'fa-home', title:'Essential Spending Is High',
+        desc:`Your needs spending is ${needPct.toFixed(1)}% of income (recommended: 50%). Consider if any essential costs can be reduced.`,
+        saving:0, categories:needs.filter(c=>catSpending[c]>0)});
+    }
+    if(savePct < 20 && savePct >= 0) {
+      const gap = income*0.20 - savingsAmount;
+      insights.push({type:'info', icon:'fa-piggy-bank', title:'Below Savings Target',
+        desc:`You're saving ${savePct.toFixed(1)}% of income (target: 20%). Reduce spending by ${fmt(gap)} to hit your goal.`,
+        saving:gap, categories:[]});
+    }
+    if(savePct < 0) {
+      insights.push({type:'danger', icon:'fa-chart-line', title:'Spending Exceeds Income',
+        desc:`You're spending more than you earn this month by ${fmt(Math.abs(savingsAmount))}. Immediate action required.`,
+        saving:Math.abs(savingsAmount), categories:[]});
+    }
+  }
+
+  // Individual category checks
+  wants.forEach(cat => {
+    const spend = catSpending[cat] || 0;
+    if(spend > 0 && income > 0 && (spend/income) > 0.08) {
+      const lastSpend = catSpendingLast[cat] || 0;
+      const trend = lastSpend > 0 ? ((spend - lastSpend)/lastSpend)*100 : 0;
+      let trendText = '';
+      if(trend > 10) trendText = ` Up ${trend.toFixed(0)}% from last month.`;
+      else if(trend < -10) trendText = ` Down ${Math.abs(trend).toFixed(0)}% from last month.`;
+      insights.push({type:'warning', icon:'fa-tag', title:`${cat} Spending Is Notable`,
+        desc:`${fmt(spend)} spent on ${cat} (${((spend/income)*100).toFixed(1)}% of income).${trendText}`,
+        saving:sppend*0.5, categories:[cat]});
+    }
+  });
+
+  // Extra expenses check
+  const extras = monthTx.filter(t=>t.type==='expense' && t.category==='Extra');
+  if(extras.length > 2) {
+    const extraTotal = extras.reduce((s,t)=>s+Number(t.amount),0);
+    insights.push({type:'warning', icon:'fa-asterisk', title:`${extras.length} "Extra" Expenses This Month`,
+      desc:`Total extra expenses: ${fmt(extraTotal)}. Consider planning for these or eliminating non-urgent ones.`,
+      saving:extraTotal*0.6, categories:['Extra']});
+  }
+
+  // Subscription check
+  const subs = monthTx.filter(t=>t.type==='expense' && t.category==='Subscriptions');
+  if(subs.length >= 3) {
+    const subTotal = subs.reduce((s,t)=>s+Number(t.amount),0);
+    insights.push({type:'info', icon:'fa-tv', title:'Review Your Subscriptions',
+      desc:`You have ${subs.length} subscription payments totaling ${fmt(subTotal)} this month. Audit for unused services.`,
+      saving:subTotal*0.3, categories:['Subscriptions']});
+  }
+
+  // EMI burden check
+  const emiTotal = monthTx.filter(t=>t.is_emi).reduce((s,t)=>s+Number(t.amount),0);
+  if(income > 0 && (emiTotal/income) > 0.40) {
+    insights.push({type:'danger', icon:'fa-credit-card', title:'EMI Burden Is Critical',
+      desc:`Your EMIs are ${((emiTotal/income)*100).toFixed(1)}% of income (recommended: under 40%). Consider prepaying smaller loans.`,
+      saving:0, categories:['EMI']});
+  }
+
+  // Month over month comparison
+  if(totalExpLast > 0) {
+    const change = ((totalExp - totalExpLast)/totalExpLast)*100;
+    if(change > 15) {
+      insights.push({type:'warning', icon:'fa-chart-bar', title:'Spending Increased Significantly',
+        desc:`Total expenses are up ${change.toFixed(1)}% compared to last month (${fmt(totalExp)} vs ${fmt(totalExpLast)}).`,
+        saving:totalExp-totalExpLast, categories:[]});
+    } else if(change < -10) {
+      insights.push({type:'success', icon:'fa-thumbs-up', title:'Great Job Cutting Expenses',
+        desc:`Total expenses dropped ${Math.abs(change).toFixed(1)}% compared to last month!`,
+        saving:0, categories:[]});
+    }
+  }
+
+  // Positive reinforcement
+  if(insights.filter(i=>i.type==='danger').length === 0 && insights.filter(i=>i.type==='warning').length <= 1 && income > 0) {
+    insights.push({type:'success', icon:'fa-trophy', title:'Your Finances Look Healthy',
+      desc:`You're maintaining a good balance between needs, wants, and savings. Keep it up!`,
+      saving:0, categories:[]});
+  }
+
+  // Potential total savings
+  const totalPotentialSaving = insights.reduce((s,i)=>s+(i.saving||0), 0);
+
+  // Render insights
+  const container = document.getElementById('insightsContainer');
+  if(insights.length === 0) {
+    container.innerHTML = `<div class="empty-state"><i class="fas fa-lightbulb"></i><p>Add transactions to get personalized insights</p></div>`;
+  } else {
+    let html = '';
+    if(totalPotentialSaving > 0) {
+      html += `<div class="stat-card" style="border-color:var(--accent);background:linear-gradient(135deg,rgba(240,180,41,0.08),transparent);">
+        <div style="display:flex;align-items:center;gap:16px;">
+          <div style="width:48px;height:48px;border-radius:12px;background:var(--accent-dim);display:flex;align-items:center;justify-content:center;">
+            <i class="fas fa-bolt" style="color:var(--accent);font-size:20px;"></i>
+          </div>
+          <div>
+            <div style="font-size:13px;color:var(--text-sec);">Potential Monthly Savings</div>
+            <div style="font-size:28px;font-weight:700;font-family:'Space Grotesk';color:var(--accent);">${fmt(totalPotentialSaving)}</div>
+            <div style="font-size:12px;color:var(--text-muted);">If you act on the recommendations below</div>
+          </div>
+        </div>
+      </div>`;
+    }
+    html += insights.map(i=>`
+      <div class="insight-card ${i.type}">
+        <div style="display:flex;align-items:flex-start;gap:14px;">
+          <div style="width:36px;height:36px;border-radius:8px;background:${i.type==='danger'?'var(--red-dim)':i.type==='warning'?'var(--accent-dim)':i.type==='success'?'var(--green-dim)':'var(--blue-dim)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fas ${i.icon}" style="color:${i.type==='danger'?'var(--red)':i.type==='warning'?'var(--accent)':i.type==='success'?'var(--green)':'var(--blue)'};font-size:14px;"></i>
+          </div>
+          <div style="flex:1;">
+            <h4 style="font-size:15px;font-weight:600;margin-bottom:4px;">${i.title}</h4>
+            <p style="font-size:13px;color:var(--text-sec);line-height:1.6;">${i.desc}</p>
+            ${i.categories?.length ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">${i.categories.map(c=>`<span class="cat-badge" style="background:${CAT_COLORS[c]||'#6b7280'}20;color:${CAT_COLORS[c]||'#6b7280'};font-size:11px;">${c}</span>`).join('')}</div>` : ''}
+          </div>
+          ${i.saving>0?`<div style="text-align:right;flex-shrink:0;"><div style="font-size:11px;color:var(--text-muted);">Can save</div><div style="font-size:16px;font-weight:700;font-family:'Space Grotesk';color:var(--green);">${fmt(i.saving)}</div></div>`:''}
+        </div>
+      </div>`).join('');
+    container.innerHTML = html;
+  }
+
+  // Budget chart
+  destroyChart('budget');
+  if(income > 0) {
+    chartInstances.budget = new Chart(document.getElementById('budgetChart').getContext('2d'), {
+      type:'doughnut',
+      data:{
+        labels:['Needs (50%)','Wants (30%)','Savings (20%)'],
+        datasets:[{
+          data:[needTotal, wantTotal, savingsAmount],
+          backgroundColor:['rgba(96,165,250,0.7)','rgba(251,191,36,0.7)','rgba(52,211,153,0.7)'],
+          borderWidth:0
+        },{
+          data:[income*0.5, income*0.3, income*0.2],
+          backgroundColor:['rgba(96,165,250,0.15)','rgba(251,191,36,0.15)','rgba(52,211,153,0.15)'],
+          borderWidth:1, borderColor:['#60a5fa','#fbbf24','#34d399']
+        }]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:11},padding:10,boxWidth:12}}},cutout:'55%'}
+    });
+  }
+
+  // Trend chart
+  destroyChart('trend');
+  const trendCats = [...new Set(allTransactions.filter(t=>t.type==='expense').map(t=>t.category))].slice(0,6);
+  const months = [];
+  for(let i=5;i>=0;i--) {
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const range = getDateRange('monthly', d);
+    const mTx = allTransactions.filter(t=>filterByDate(t, range.start, range.end) && t.type==='expense');
+    months.push({
+      label: d.toLocaleDateString('en-IN',{month:'short'}),
+      data: trendCats.map(c=> mTx.filter(t=>t.category===c).reduce((s,t)=>s+Number(t.amount),0))
+    });
+  }
+  chartInstances.trend = new Chart(document.getElementById('trendChart').getContext('2d'), {
+    type:'line',
+    data:{
+      labels:months.map(m=>m.label),
+      datasets:trendCats.map((c,i)=>({
+        label:c, data:months.map(m=>m.data[i]),
+        borderColor:CAT_COLORS[c]||'#6b7280', backgroundColor:'transparent',
+        tension:0.3, pointRadius:3, borderWidth:2
+      }))
+    },
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{color:'#5a6070',font:{size:11}}},y:{grid:{color:'#2a2e3d'},ticks:{color:'#5a6070',font:{size:11}}}},plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:10},padding:8,boxWidth:12}}}}
+  });
+}
+
+/* ==================================================================
+   SUMMARIES
+================================================================== */
+function switchSummaryPeriod(period, btn) {
+  summaryPeriod = period;
+  summaryDate = new Date();
+  document.querySelectorAll('#page-summaries .tab-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderSummary();
+}
+
+function navigateSummary(dir) {
+  switch(summaryPeriod) {
+    case 'daily': summaryDate.setDate(summaryDate.getDate()+dir); break;
+    case 'weekly': summaryDate.setDate(summaryDate.getDate()+(dir*7)); break;
+    case 'monthly': summaryDate.setMonth(summaryDate.getMonth()+dir); break;
+    case 'quarterly': summaryDate.setMonth(summaryDate.getMonth()+(dir*3)); break;
+    case 'biyearly': summaryDate.setMonth(summaryDate.getMonth()+(dir*6)); break;
+    case 'yearly': summaryDate.setFullYear(summaryDate.getFullYear()+dir); break;
+  }
+  renderSummary();
+}
+
+function renderSummary() {
+  const range = getDateRange(summaryPeriod, summaryDate);
+  document.getElementById('summaryPeriodLabel').textContent = range.label;
+
+  const txs = allTransactions.filter(t=>filterByDate(t, range.start, range.end));
+  const earnings = txs.filter(t=>t.type==='earning').reduce((s,t)=>s+Number(t.amount),0);
+  const expenses = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
+  const net = earnings - expenses;
+  const txCount = txs.length;
+
+  document.getElementById('summaryStats').innerHTML = `
+    <div class="stat-card" style="padding:16px;">
+      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;">Earnings</div>
+      <div style="font-size:20px;font-weight:700;font-family:'Space Grotesk';color:var(--green);">${fmt(earnings)}</div>
+    </div>
+    <div class="stat-card" style="padding:16px;">
+      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;">Expenses</div>
+      <div style="font-size:20px;font-weight:700;font-family:'Space Grotesk';color:var(--red);">${fmt(expenses)}</div>
+    </div>
+    <div class="stat-card" style="padding:16px;">
+      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;">Net</div>
+      <div style="font-size:20px;font-weight:700;font-family:'Space Grotesk';color:${net>=0?'var(--green)':'var(--red)'};">${net>=0?'+':''}${fmt(net)}</div>
+    </div>
+    <div class="stat-card" style="padding:16px;">
+      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;">Transactions</div>
+      <div style="font-size:20px;font-weight:700;font-family:'Space Grotesk';">${txCount}</div>
+    </div>`;
+
+  // Pie chart
+  const catData = {};
+  txs.filter(t=>t.type==='expense').forEach(t=>{
+    catData[t.category] = (catData[t.category]||0) + Number(t.amount);
+  });
+  destroyChart('sumPie');
+  const pieCtx = document.getElementById('summaryPieChart').getContext('2d');
+  if(Object.keys(catData).length > 0) {
+    chartInstances.sumPie = new Chart(pieCtx, {
+      type:'doughnut',
+      data:{labels:Object.keys(catData),datasets:[{data:Object.values(catData),backgroundColor:Object.keys(catData).map(c=>CAT_COLORS[c]||'#6b7280'),borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:10},padding:6,boxWidth:10}}},cutout:'60%'}
+    });
+  } else {
+    pieCtx.clearRect(0,0,pieCtx.canvas.width,pieCtx.canvas.height);
+    pieCtx.fillStyle='#5a6070';pieCtx.font='13px DM Sans';pieCtx.textAlign='center';
+    pieCtx.fillText('No data for this period',pieCtx.canvas.width/2,pieCtx.canvas.height/2);
+  }
+
+  // Bar chart - breakdown by sub-period
+  destroyChart('sumBar');
+  let barLabels=[], barEarn=[], barExp=[];
+  if(summaryPeriod==='daily') {
+    barLabels=['This Day']; barEarn=[earnings]; barExp=[expenses];
+  } else if(summaryPeriod==='weekly') {
+    for(let i=0;i<7;i++){
+      const d=new Date(range.start);d.setDate(d.getDate()+i);
+      const ds=d.toISOString().split('T')[0];
+      const dt=allTransactions.filter(t=>t.transaction_date===ds);
+      barLabels.push(d.toLocaleDateString('en-IN',{weekday:'short'}));
+      barEarn.push(dt.filter(t=>t.type==='earning').reduce((s,t)=>s+Number(t.amount),0));
+      barExp.push(dt.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0));
+    }
+  } else if(summaryPeriod==='monthly') {
+    const daysInMonth = new Date(summaryDate.getFullYear(), summaryDate.getMonth()+1, 0).getDate();
+    const weeks = Math.ceil(daysInMonth/7);
+    for(let w=0;w<weeks;w++){
+      const ws=new Date(range.start);ws.setDate(ws.getDate()+w*7);
+      const we=new Date(ws);we.setDate(we.getDate()+7);
+      const wt=allTransactions.filter(t=>{const d=new Date(t.transaction_date);return d>=ws&&d<we;});
+      barLabels.push(`W${w+1}`);
+      barEarn.push(wt.filter(t=>t.type==='earning').reduce((s,t)=>s+Number(t.amount),0));
+      barExp.push(wt.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0));
+    }
+  } else {
+    // For quarterly, biyearly, yearly - break by months
+    const monthsInRange = [];
+    const d = new Date(range.start);
+    while(d < range.end) {
+      monthsInRange.push(new Date(d));
+      d.setMonth(d.getMonth()+1);
+    }
+    monthsInRange.slice(0,12).forEach(m=>{
+      const mr = getDateRange('monthly', m);
+      const mt = allTransactions.filter(t=>filterByDate(t, mr.start, mr.end));
+      barLabels.push(m.toLocaleDateString('en-IN',{month:'short'}));
+      barEarn.push(mt.filter(t=>t.type==='earning').reduce((s,t)=>s+Number(t.amount),0));
+      barExp.push(mt.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0));
+    });
+  }
+  chartInstances.sumBar = new Chart(document.getElementById('summaryBarChart').getContext('2d'), {
+    type:'bar',
+    data:{labels:barLabels,datasets:[
+      {label:'Earnings',data:barEarn,backgroundColor:'rgba(52,211,153,0.7)',borderRadius:3,barPercentage:0.6},
+      {label:'Expenses',data:barExp,backgroundColor:'rgba(248,113,113,0.7)',borderRadius:3,barPercentage:0.6}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{color:'#5a6070',font:{size:10}}},y:{grid:{color:'#2a2e3d'},ticks:{color:'#5a6070',font:{size:10}}}},plugins:{legend:{labels:{color:'#94a3b8',font:{size:10},boxWidth:10}}}}
+  });
+
+  // Transaction list
+  const list = document.getElementById('summaryTxList');
+  if(txs.length === 0) {
+    list.innerHTML = `<div class="empty-state"><i class="fas fa-calendar-times"></i><p>No transactions in this period</p></div>`;
+  } else {
+    list.innerHTML = txs.slice(0,50).map(t=>txRowHTML(t,false)).join('');
+    if(txs.length>50) list.innerHTML += `<div style="padding:12px 20px;text-align:center;color:var(--text-muted);font-size:13px;">Showing 50 of ${txs.length} transactions</div>`;
+  }
+}
+
+/* ==================================================================
+   REPORTS / PDF
+================================================================== */
+function initReportDates() {
+  const now = new Date();
+  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+  document.getElementById('reportFrom').value = firstDay.toISOString().split('T')[0];
+  document.getElementById('reportTo').value = todayStr();
+}
+
+async function generatePDF() {
+  const from = document.getElementById('reportFrom').value;
+  const to = document.getElementById('reportTo').value;
+  const type = document.getElementById('reportType').value;
+
+  if(!from || !to) { showToast('Please select both dates','error'); return; }
+  if(new Date(from) > new Date(to)) { showToast('Start date must be before end date','error'); return; }
+
+  const startDate = new Date(from);
+  const endDate = new Date(to); endDate.setDate(endDate.getDate()+1);
+  let txs = allTransactions.filter(t=>filterByDate(t, startDate, endDate));
+  if(type!=='all') txs = txs.filter(t=>t.type===type);
+  txs.sort((a,b)=>new Date(a.transaction_date)-new Date(b.transaction_date));
+
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF();
+
+  // Header
+  doc.setFillColor(11,12,16);
+  doc.rect(0,0,210,45,'F');
+  doc.setTextColor(240,180,41);
+  doc.setFontSize(22);
+  doc.text('FinPulse', 14, 18);
+  doc.setTextColor(200,200,200);
+  doc.setFontSize(10);
+  doc.text('Financial Statement', 14, 26);
+  doc.text(`${fmtDate(from)} — ${fmtDate(to)}`, 14, 33);
+  doc.setTextColor(150,150,150);
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 40);
+
+  // User info
+  doc.setTextColor(100,100,100);
+  doc.setFontSize(9);
+  doc.text(`Name: ${userProfile?.name||'N/A'}`, 120, 18);
+  doc.text(`Occupation: ${userProfile?.occupation||'N/A'}`, 120, 24);
+  doc.text(`Email: ${currentUser?.email||'N/A'}`, 120, 30);
+
+  // Summary
+  const earnings = txs.filter(t=>t.type==='earning').reduce((s,t)=>s+Number(t.amount),0);
+  const expenses = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
+  const net = earnings - expenses;
+
+  let y = 55;
+  doc.setFillColor(26,29,40);
+  doc.roundedRect(14, y, 182, 28, 3, 3, 'F');
+  doc.setTextColor(52,211,153); doc.setFontSize(12);
+  doc.text(`Earnings: ${userProfile?.currency||'₹'}${earnings.toLocaleString()}`, 22, y+12);
+  doc.setTextColor(248,113,113);
+  doc.text(`Expenses: ${userProfile?.currency||'₹'}${expenses.toLocaleString()}`, 100, y+12);
+  doc.setTextColor(net>=0?52:248, net>=0?211:113, net>=0?153:113);
+  doc.text(`Net: ${userProfile?.currency||'₹'}${net.toLocaleString()}`, 170, y+12, {align:'right'});
+  doc.setTextColor(150,150,150); doc.setFontSize(9);
+  doc.text(`Total Transactions: ${txs.length}`, 22, y+22);
+
+  // Category summary
+  y = 90;
+  const catData = {};
+  txs.filter(t=>t.type==='expense').forEach(t=>{
+    catData[t.category] = (catData[t.category]||0) + Number(t.amount);
+  });
+  const sortedCats = Object.entries(catData).sort((a,b)=>b[1]-a[1]);
+  if(sortedCats.length > 0) {
+    doc.setTextColor(200,200,200); doc.setFontSize(13);
+    doc.text('Expense Breakdown by Category', 14, y);
+    y += 6;
+
+    doc.autoTable({
+      startY: y,
+      head: [['Category', 'Amount', '% of Total']],
+      body: sortedCats.map(([cat,amt])=>[
+        cat, `${userProfile?.currency||'₹'}${amt.toLocaleString()}`, `${((amt/expenses)*100).toFixed(1)}%`
+      ]),
+      theme: 'plain',
+      headStyles: {fillColor:[26,29,40],textColor:[150,150,150],fontSize:9},
+      bodyStyles: {fillColor:[20,23,28],textColor:[200,200,200],fontSize:9},
+      alternateRowStyles: {fillColor:[26,29,40]},
+      margin: {left:14, right:14},
+      columnStyles: {0:{cellWidth:60}, 1:{halign:'right',cellWidth:50}, 2:{halign:'right',cellWidth:30}}
+    });
+    y = doc.lastAutoTable.finalY + 10;
+  }
+
+  // Transaction table
+  if(txs.length > 0) {
+    doc.setTextColor(200,200,200); doc.setFontSize(13);
+    doc.text('Transaction Details', 14, y);
+    y += 6;
+
+    const tableData = txs.map(t=>[
+      fmtDate(t.transaction_date),
+      t.type==='earning'?'Earning':'Expense',
+      t.category,
+      t.description||'—',
+      `${t.type==='earning'?'+':'-'}${userProfile?.currency||'₹'}${Number(t.amount).toLocaleString()}`,
+      t.is_emi?'Yes':'No'
+    ]);
+
+    doc.autoTable({
+      startY: y,
+      head: [['Date','Type','Category','Description','Amount','EMI']],
+      body: tableData,
+      theme: 'plain',
+      headStyles: {fillColor:[26,29,40],textColor:[150,150,150],fontSize:8},
+      bodyStyles: {fillColor:[20,23,28],textColor:[200,200,200],fontSize:8},
+      alternateRowStyles: {fillColor:[26,29,40]},
+      margin: {left:14, right:14},
+      columnStyles: {0:{cellWidth:28},1:{cellWidth:18},2:{cellWidth:25},3:{cellWidth:60},4:{halign:'right',cellWidth:35},5:{cellWidth:16,halign:'center'}}
+    });
+  }
+
+  // Footer
+  const pageCount = doc.internal.getNumberOfPages();
+  for(let i=1;i<=pageCount;i++) {
+    doc.setPage(i);
+    doc.setFillColor(11,12,16);
+    doc.rect(0,282,210,15,'F');
+    doc.setTextColor(100,100,100); doc.setFontSize(8);
+    doc.text(`FinPulse Financial Statement — Page ${i} of ${pageCount}`, 14, 291);
+    doc.text('This is a computer-generated document.', 190, 291, {align:'right'});
+  }
+
+  const fileName = `FinPulse_Statement_${from}_to_${to}.pdf`;
+  doc.save(fileName);
+  showToast('PDF downloaded: ' + fileName, 'success');
+}
+
+/* ==================================================================
+   PROFILE
+================================================================== */
+function renderProfile() {
+  document.getElementById('profileName').value = userProfile?.name||'';
+  document.getElementById('profileOccupation').value = userProfile?.occupation||'';
+  document.getElementById('profilePhone').value = userProfile?.phone||'';
+  document.getElementById('profileCurrency').value = userProfile?.currency||'₹';
+  document.getElementById('profileIncome').value = userProfile?.monthly_income||'';
+  document.getElementById('profileSavingsGoal').value = userProfile?.savings_goal||'';
+  document.getElementById('profileDisplayName').textContent = userProfile?.name||'User';
+  document.getElementById('profileDisplayEmail').textContent = currentUser?.email||'';
+
+  const container = document.getElementById('profileAvatarContainer');
+  if(userProfile?.profile_image) {
+    container.innerHTML = `<img src="${userProfile.profile_image}" class="profile-avatar">`;
+  } else {
+    container.innerHTML = `<div class="profile-avatar-placeholder" onclick="document.getElementById('avatarInput').click()"><i class="fas fa-camera"></i></div>`;
+  }
+}
+
+async function uploadAvatar(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  if(file.size > 2*1024*1024) { showToast('Image must be under 2MB','error'); return; }
+
+  try {
+    if(supabaseClient) {
+      const ext = file.name.split('.').pop();
+      const path = `${currentUser.id}/avatar.${ext}`;
+      const {data, error} = await supabaseClient.storage.from('avatars').upload(path, file, {upsert:true});
+      if(error) throw error;
+      const {data:{publicUrl}} = supabaseClient.storage.from('avatars').getPublicUrl(path);
+      await DB.updateProfile({profile_image: publicUrl});
+      userProfile.profile_image = publicUrl;
+    } else {
+      // Demo mode - convert to data URL
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        await DB.updateProfile({profile_image: ev.target.result});
+        userProfile.profile_image = ev.target.result;
+        renderProfile();
+        updateSidebarInfo();
+        showToast('Profile photo updated');
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+    renderProfile();
+    updateSidebarInfo();
+    showToast('Profile photo updated');
+  } catch(err) {
+    showToast(err.message||'Upload failed','error');
+  }
+}
+
+async function saveProfile() {
+  const data = {
+    name: document.getElementById('profileName').value.trim(),
+    occupation: document.getElementById('profileOccupation').value.trim(),
+    phone: document.getElementById('profilePhone').value.trim(),
+    currency: document.getElementById('profileCurrency').value.trim() || '₹',
+    monthly_income: parseFloat(document.getElementById('profileIncome').value) || 0,
+    savings_goal: parseFloat(document.getElementById('profileSavingsGoal').value) || 0
+  };
+  try {
+    userProfile = await DB.updateProfile(data);
+    updateSidebarInfo();
+    renderProfile();
+    showToast('Profile saved');
+  } catch(err) { showToast(err.message||'Failed','error'); }
+}
+
+async function deleteAccount() {
+  document.getElementById('deleteMsg').textContent = 'This will permanently delete your account and ALL data. Are you absolutely sure?';
+  document.getElementById('deleteConfirmBtn').onclick = async ()=> {
+    try {
+      await DB.deleteAccount();
+      if(supabaseClient) await supabaseClient.auth.signOut();
+      showToast('Account deleted');
+      closeModal('deleteModal');
+      currentUser = null; userProfile = null; allTransactions = []; allLoans = [];
+      document.getElementById('authScreen').style.display = 'flex';
+      document.getElementById('appContainer').style.display = 'none';
+    } catch(err) { showToast(err.message||'Failed','error'); }
+  };
+  openModal('deleteModal');
+}
+
+/* ==================================================================
+   INITIALIZATION
+================================================================== */
+async function init() {
+  supabaseClient = initSupabase();
+
+  if(supabaseClient) {
+    // Check for existing session
+    const {data:{session}} = await supabaseClient.auth.getSession();
+    if(session) {
+      currentUser = session.user;
+      await onAuthSuccess();
+      return;
+    }
+    // Listen for auth changes
+    supabaseClient.auth.onAuthStateChange(async (event, session)=>{
+      if(event === 'SIGNED_IN' && session) {
+        currentUser = session.user;
+        await onAuthSuccess();
+      } else if(event === 'SIGNED_OUT') {
+        currentUser = null;
+        document.getElementById('authScreen').style.display = 'flex';
+        document.getElementById('appContainer').style.display = 'none';
+      }
+    });
+  }
+
+  // Show auth screen
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('appContainer').style.display = 'none';
+  checkResponsive();
+}
+
+init();
+</script>
+</body>
+</html>
